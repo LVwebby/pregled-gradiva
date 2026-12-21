@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="sl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Zaščiteno gradivo</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:light-dark(#f3f5f7,#121416);color:light-dark(#15181b,#e9ecef)}
+form{width:min(92vw,380px);padding:28px;border-radius:12px;background:light-dark(#fff,#1b1f23);box-shadow:0 2px 16px #0002}
+h1{font-size:20px;margin:0 0 6px}p{margin:0 0 18px;color:light-dark(#5b636b,#9aa3ab);font-size:14px}
+input,button{width:100%;font:inherit;padding:11px 12px;border-radius:8px;box-sizing:border-box}
+input{border:1px solid light-dark(#c7ced5,#3a4148);background:transparent;color:inherit;margin-bottom:12px}
+button{border:0;background:#1f5fbf;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.6}
+#e{color:#d01f14;font-size:14px;margin-top:10px;min-height:1.5em}
+</style></head><body>
+<form id="f" autocomplete="off">
+<h1>Zaščiteno gradivo</h1>
+<p>Vsebina in vsi dokumenti so šifrirani. Za ogled vnesite geslo.</p>
+<input id="p" type="password" placeholder="Geslo" autofocus required>
+<button id="b">Odkleni</button>
+<div id="e"></div>
+</form>
+<script>
+(function(){
+const SALT=Uint8Array.from(atob("waRmZ3cipIihL4u2XCwDvA=="),c=>c.charCodeAt(0)),ITER=600000,SK="gk";
+const f=document.getElementById("f"),e=document.getElementById("e"),b=document.getElementById("b");
+async function dec(key,buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},key,u.slice(12))}
+async function open(raw){
+  const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
+  const r=await fetch("d/0.bin",{cache:"no-cache"});if(!r.ok)throw new Error("net");
+  const j=JSON.parse(new TextDecoder().decode(await dec(key,await r.arrayBuffer())));
+  sessionStorage.setItem(SK,btoa(String.fromCharCode(...new Uint8Array(raw))));
+  sessionStorage.setItem(SK+"m",JSON.stringify(j.f));
+  const inj='<script>('+H.toString()+')()<\/script>';
+  let h=j.h;h=h.includes("</body>")?h.replace("</body>",inj+"</body>"):h+inj;
+  document.open();document.write(h);document.close();
+}
+function H(){
+  const K=sessionStorage.getItem("gk"),M=JSON.parse(sessionStorage.getItem("gkm")||"{}");
+  const kp=crypto.subtle.importKey("raw",Uint8Array.from(atob(K),c=>c.charCodeAt(0)),"AES-GCM",false,["decrypt"]);
+  const cache={};
+  async function blob(x){
+    if(cache[x.i])return cache[x.i];
+    const r=await fetch("d/"+x.i+".bin");if(!r.ok)throw new Error("Datoteke ni mogoče naložiti ("+r.status+")");
+    const u=new Uint8Array(await r.arrayBuffer());
+    const p=await crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},await kp,u.slice(12));
+    return cache[x.i]=URL.createObjectURL(new File([p],x.n,{type:x.m}));
+  }
+  function dl(url,n){const a=document.createElement("a");a.href=url;a.download=n;document.body.appendChild(a);a.click();a.remove()}
+  function h(ev){
+    const a=ev.target.closest&&ev.target.closest("a[href]");if(!a)return;
+    const x=M[a.getAttribute("href")];if(!x)return;
+    if(ev.type==="auxclick"&&ev.button!==1)return;
+    ev.preventDefault();
+    const down=ev.altKey||!/pdf|image|video/.test(x.m);
+    if(down){blob(x).then(u=>dl(u,x.n)).catch(er=>alert(er.message));return}
+    const w=window.open("","_blank");
+    if(w){w.document.title=x.n;w.document.body.style.font="16px system-ui";w.document.body.textContent="Nalagam in dešifriram "+x.n+" …"}
+    blob(x).then(u=>{if(w)w.location.href=u;else location.href=u}).catch(er=>{if(w)w.document.body.textContent=er.message})
+  }
+  document.addEventListener("click",h,true);document.addEventListener("auxclick",h,true);
+  const s=document.createElement("div");s.textContent="Klik odpre dokument v novem zavihku · Alt + klik ga prenese";
+  s.style.cssText="position:fixed;right:10px;bottom:10px;font:12px system-ui;padding:6px 10px;border-radius:6px;background:#1f5fbfdd;color:#fff;z-index:9999";
+  document.body.appendChild(s);setTimeout(()=>s.remove(),9000);
+  const o=document.createElement("button");o.textContent="Zakleni";o.title="Pozabi geslo v tem zavihku";
+  o.style.cssText="position:fixed;right:10px;top:10px;font:12px system-ui;padding:4px 9px;border-radius:6px;border:1px solid #8889;background:Canvas;color:CanvasText;cursor:pointer;z-index:9999;opacity:.75";
+  o.onclick=()=>{sessionStorage.clear();location.reload()};document.body.appendChild(o);
+}
+f.addEventListener("submit",async ev=>{
+  ev.preventDefault();e.textContent="";b.disabled=true;b.textContent="Preverjam …";
+  try{
+    const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(document.getElementById("p").value.trim()),"PBKDF2",false,["deriveBits"]);
+    const raw=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:SALT,iterations:ITER},base,256);
+    await open(raw);
+  }catch(er){e.textContent=er.message==="net"?"Napaka pri nalaganju. Poskusite znova.":"Napačno geslo.";b.disabled=false;b.textContent="Odkleni"}
+});
+const k=sessionStorage.getItem(SK);
+if(k){open(Uint8Array.from(atob(k),c=>c.charCodeAt(0)).buffer).catch(()=>sessionStorage.clear())}
+})();
+</script>
+</body></html>

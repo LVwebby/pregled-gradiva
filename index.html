@@ -21,7 +21,7 @@ button{border:0;background:#1f5fbf;color:#fff;font-weight:600;cursor:pointer}but
 </form>
 <script>
 (function(){
-const SALT=Uint8Array.from(atob("B88R//8z7dY1a4u7M5mmMg=="),c=>c.charCodeAt(0)),ITER=600000,SK="gk";
+const SALT=Uint8Array.from(atob("qY7+ZCK5g+fj+U7lC/r0GA=="),c=>c.charCodeAt(0)),ITER=600000,SK="gk";
 const f=document.getElementById("f"),e=document.getElementById("e"),b=document.getElementById("b");
 async function dec(key,buf){const u=new Uint8Array(buf);return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(0,12)},key,u.slice(12))}
 async function open(raw){
